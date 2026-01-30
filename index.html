@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LFM - The Lamp of Fosaunt Mount</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        :root { --army: #3e4421; --accent: #b91c1c; --bg: #121212; --text: #eee; }
+        body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding-bottom: 70px; }
+        .header { background: var(--army); padding: 10px; text-align: center; border-bottom: 3px solid var(--accent); }
+        /* Logo အဝိုင်းပုံစံ */
+        .logo-img { width: 120px; height: 120px; border-radius: 50%; border: 3px solid white; margin-bottom: 20px; object-fit: cover; }
+        .container { padding: 15px; }
+        .card { background: #1e1e1e; padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid #333; }
+        input { width: 92%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #444; background: #2a2a2a; color: white; outline: none; }
+        button { background: var(--accent); color: white; padding: 12px; border: none; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; background: white; color: black; border-radius: 8px; overflow: hidden; font-size: 12px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: #000; display: flex; justify-content: space-around; padding: 15px 0; border-top: 1px solid var(--army); }
+        .nav-item { color: #888; text-decoration: none; font-size: 11px; }
+        #overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:var(--bg); z-index:2000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="overlay">
+    <img src="1000011246.jpg" class="logo-img" alt="LFM Logo">
+    
+    <div id="regFields" class="hidden" style="width: 80%;">
+        <input type="text" id="regName" placeholder="အမည်">
+        <input type="text" id="regSecret" placeholder="လျှို့ဝှက်အမည်">
+        <input type="text" id="regAddress" placeholder="နေရပ်">
+        <input type="text" id="regReferral" placeholder="Code">
+        <button onclick="registerUser()">REGISTER</button>
+    </div>
+
+    <div id="loginFields" style="width: 80%;">
+        <input type="password" id="passInput" placeholder="PIN">
+        <button onclick="checkPass()">ENTER</button>
+    </div>
+</div>
+
+<div class="header">
+    <h3 style="margin:5px 0;">THE LAMP OF FOSAUNT MOUNT</h3>
+</div>
+
+<div id="content" class="container"></div>
+
+<div class="nav-bar">
+    <a href="#" class="nav-item" onclick="showPage('monthly')">လစဉ်စာရင်း</a>
+    <a href="#" class="nav-item" onclick="showPage('support')">ထောက်ပို့</a>
+    <a href="#" class="nav-item" onclick="showPage('summary')">ပေါင်းချုပ်</a>
+    <a href="#" class="nav-item" onclick="logout()">Logout</a>
+</div>
+
+<script>
+    const firebaseConfig = {
+        databaseURL: "https://lamp-88a25-default-rtdb.firebaseio.com/"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let currentUser = JSON.parse(localStorage.getItem('lfm_user'));
+    const ADMIN_CODE = "lfm2025";
+    const DEFAULT_PIN = "2030";
+
+    window.onload = function() {
+        if(!currentUser) {
+            document.getElementById('regFields').classList.remove('hidden');
+            document.getElementById('loginFields').classList.add('hidden');
+        }
+    };
+
+    function registerUser() {
+        let name = document.getElementById('regName').value;
+        let secret = document.getElementById('regSecret').value;
+        let ref = document.getElementById('regReferral').value;
+        if(!name || !secret) return;
+
+        currentUser = { name, secret, isAdmin: ref === ADMIN_CODE };
+        localStorage.setItem('lfm_user', JSON.stringify(currentUser));
+        location.reload();
+    }
+
+    function checkPass() {
+        // Firebase မှ Password ကို အရင်စစ်သည်၊ မရှိလျှင် Default 2030 သုံးသည်
+        db.ref('settings/password').once('value').then((s) => {
+            let serverPin = s.val() || DEFAULT_PIN;
+            let inputPin = document.getElementById('passInput').value;
+            
+            if(inputPin === serverPin) {
+                document.getElementById('overlay').classList.add('hidden');
+                showPage('monthly');
+            } else {
+                alert("Incorrect PIN");
+                document.getElementById('passInput').value = "";
+            }
+        });
+    }
+
+    function showPage(page) {
+        let html = "";
+        if(page === 'monthly') {
+            html = `<h3>လစဉ်အလှူရှင်များ (ဘတ်)</h3>`;
+            if(currentUser.isAdmin) {
+                html += `<div class="card">
+                    <input type="date" id="dDate">
+                    <input type="text" id="dDonor" placeholder="အလှူရှင်">
+                    <input type="number" id="dAmt" placeholder="ပမာဏ (ဘတ်)">
+                    <button onclick="saveData('donations')">စာရင်းသွင်း</button>
+                </div>`;
+            }
+            html += `<div id="capArea"><table><thead><tr><th>No.</th><th>အမည်</th><th>ဘတ်</th><th>Admin</th></tr></thead>
+                    <tbody id="tableBody"></tbody></table></div>`;
+            syncData('donations');
+        }
+        document.getElementById('content').innerHTML = html;
+    }
+
+    function saveData(path) {
+        let donor = document.getElementById('dDonor').value;
+        let amount = document.getElementById('dAmt').value;
+        if(!donor || !amount) return;
+
+        db.ref(path).push({
+            date: document.getElementById('dDate').value,
+            donor: donor,
+            amount: parseFloat(amount),
+            admin: currentUser.secret,
+            time: ServerValue.TIMESTAMP
+        });
+    }
+
+    function syncData(path) {
+        db.ref(path).on('value', (snap) => {
+            let rows = ""; let count = 1;
+            snap.forEach(child => {
+                let v = child.val();
+                rows += `<tr><td>${count++}</td><td>${v.donor}</td><td>${v.amount} ฿</td><td>${v.admin}</td></tr>`;
+            });
+            document.getElementById('tableBody').innerHTML = rows;
+        });
+    }
+
+    function logout() { localStorage.removeItem('lfm_user'); location.reload(); }
+</script>
+</body>
+</html>
